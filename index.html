@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>❤ 刘帆 ❤</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    html,body{width:100%;height:100%;background:#000;overflow:hidden}
+    canvas{display:block}
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+function resize(){cv.width=window.innerWidth;cv.height=window.innerHeight}
+resize();
+window.addEventListener('resize',()=>{resize();buildStatic()});
+const NAME='刘帆';
+function getCX(){return cv.width/2}
+function getCY(){return cv.height/2+10}
+function getScale(){return Math.min(cv.width*0.55,cv.height*0.55)/32}
+function hxy(t,ratio){
+  const s=getScale()*ratio;
+  const x=16*Math.pow(Math.sin(t),3);
+  const y=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t));
+  return[getCX()+x*s,getCY()+y*s];
+}
+let phase=0,lastBeat=-99;
+function beatScale(t){
+  const t2=t%(Math.PI*2);
+  return 1.0+0.22*Math.exp(-Math.pow(t2-0.8,2)/0.04)+0.14*Math.exp(-Math.pow(t2-1.55,2)/0.035);
+}
+const STATIC=[];
+function buildStatic(){
+  STATIC.length=0;
+  for(let i=0;i<1600;i++){
+    const t=Math.random()*Math.PI*2,ratio=Math.random()*0.2+0.95;
+    const[bx,by]=hxy(t,ratio);
+    const spread=(Math.random()*10)*getScale()/13,ang=Math.random()*Math.PI*2;
+    STATIC.push({ox:bx+Math.cos(ang)*spread,oy:by+Math.sin(ang)*spread,
+      r:Math.random()*1.8+0.5,ba:Math.random()*0.5+0.5,
+      tw:Math.random()*0.05+0.01,to:Math.random()*Math.PI*2,
+      hue:Math.random()*30+315});
+  }
+}
+buildStatic();
+const FLYERS=[],RINGS=[];
+function spawnBurst(intensity){
+  const m=getScale()/13;
+  for(let i=0;i<Math.floor(70+intensity*100);i++){
+    const t=Math.random()*Math.PI*2;
+    const[ox,oy]=hxy(t,1.0);
+    const ang=Math.atan2(oy-getCY(),ox-getCX())+(Math.random()-.5)*0.9;
+    const spd=(Math.random()*3+1.5)*Math.max(intensity,0.3)*m;
+    FLYERS.push({x:ox,y:oy,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,
+      r:Math.random()*2.5+0.8,life:1.0,decay:Math.random()*0.018+0.012,hue:Math.random()*30+310});
+  }
+}
+function spawnRing(intensity){
+  const m=getScale()/13;
+  for(let i=0;i<48;i++){
+    const t=(i/48)*Math.PI*2;
+    const[ox,oy]=hxy(t,1.0);
+    const ang=Math.atan2(oy-getCY(),ox-getCX());
+    const spd=(1.2+Math.random()*1.8)*Math.max(intensity,0.3)*m;
+    RINGS.push({x:ox,y:oy,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,
+      r:Math.random()*2+1,life:1.0,decay:Math.random()*0.01+0.007});
+  }
+}
+function loop(){
+  ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
+  phase+=0.022;
+  const bs=beatScale(phase),t2=phase%(Math.PI*2);
+  const cx=getCX(),cy=getCY();
+  if(t2>0.70&&t2<0.85&&(phase-lastBeat)>1.2){
+    spawnBurst(bs-1.0+0.3);spawnRing(bs-1.0+0.25);lastBeat=phase;
+  }
+  for(const p of STATIC){
+    const tw=0.5+0.5*Math.sin(phase*60*p.tw+p.to);
+    const alpha=p.ba*(0.5+0.5*tw);
+    const rx=cx+(p.ox-cx)*bs,ry=cy+(p.oy-cy)*bs;
+    ctx.beginPath();ctx.arc(rx,ry,p.r*bs,0,Math.PI*2);
+    ctx.fillStyle=`hsla(${p.hue},95%,${55+tw*35}%,${alpha})`;ctx.fill();
+  }
+  for(let i=FLYERS.length-1;i>=0;i--){
+    const p=FLYERS[i];
+    p.x+=p.vx;p.y+=p.vy;p.vx*=0.97;p.vy*=0.97;p.life-=p.decay;
+    if(p.life<=0){FLYERS.splice(i,1);continue;}
+    ctx.beginPath();ctx.arc(p.x,p.y,Math.max(0.3,p.r*p.life),0,Math.PI*2);
+    ctx.fillStyle=`hsla(${p.hue},100%,${60+p.life*25}%,${p.life*0.9})`;ctx.fill();
+  }
+  for(let i=RINGS.length-1;i>=0;i--){
+    const p=RINGS[i];
+    p.x+=p.vx;p.y+=p.vy;p.life-=p.decay;
+    if(p.life<=0){RINGS.splice(i,1);continue;}
+    ctx.beginPath();ctx.arc(p.x,p.y,Math.max(0.3,p.r*(0.3+p.life*0.7)),0,Math.PI*2);
+    ctx.fillStyle=`hsla(340,100%,${75+p.life*10}%,${p.life})`;ctx.fill();
+  }
+  const glowR=getScale()*5*bs;
+  const grd=ctx.createRadialGradient(cx,cy,0,cx,cy,glowR);
+  grd.addColorStop(0,'rgba(255,50,110,0.22)');grd.addColorStop(1,'rgba(255,50,110,0)');
+  ctx.fillStyle=grd;ctx.beginPath();ctx.arc(cx,cy,glowR,0,Math.PI*2);ctx.fill();
+  const fs=Math.round(getScale()*2.8*bs);
+  ctx.save();
+  ctx.font=`500 ${fs}px "SimHei","PingFang SC","Microsoft YaHei",sans-serif`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.shadowColor='#ff3377';ctx.shadowBlur=24*bs;
+  ctx.fillStyle='#ffffff';ctx.fillText(NAME,cx,cy+2);
+  ctx.restore();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
